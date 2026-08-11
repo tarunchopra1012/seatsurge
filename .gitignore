@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+.nx/cache
+.nx/workspace-data
+.env
+*.local
+.DS_Store
+vite.config.*.timestamp*
+vitest.config.*.timestamp*
