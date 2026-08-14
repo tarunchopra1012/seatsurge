@@ -10,15 +10,30 @@
     "importHelpers": true,
     "target": "es2015",
     "module": "esnext",
-    "lib": ["es2020", "dom"],
+    "lib": [
+      "es2020",
+      "dom"
+    ],
     "skipLibCheck": true,
     "skipDefaultLibCheck": true,
     "strict": false,
     "paths": {
-      "@seatsurge/domain": ["./libs/domain/src/index.ts"],
-      "@seatsurge/contracts": ["./libs/contracts/src/index.ts"],
-      "nestjs": ["./libs/nestjs/src/index.ts"]
+      "@seatsurge/domain": [
+        "./libs/domain/src/index.ts"
+      ],
+      "@seatsurge/contracts": [
+        "./libs/contracts/src/index.ts"
+      ],
+      "@seatsurge/nestjs": [
+        "./libs/nestjs/src/index.ts"
+      ],
+      "nestjs": [
+        "./libs/nestjs/src/index.ts"
+      ]
     }
   },
-  "exclude": ["node_modules", "tmp"]
+  "exclude": [
+    "node_modules",
+    "tmp"
+  ]
 }

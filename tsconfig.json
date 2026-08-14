@@ -1,0 +1,25 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compileOnSave": false,
+  "files": [],
+  "references": [
+    {
+      "path": "./apps/api"
+    },
+    {
+      "path": "./apps/web"
+    },
+    {
+      "path": "./apps/worker"
+    },
+    {
+      "path": "./libs/contracts"
+    },
+    {
+      "path": "./libs/domain"
+    },
+    {
+      "path": "./libs/nestjs"
+    }
+  ]
+}
