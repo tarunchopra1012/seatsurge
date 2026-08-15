@@ -71,7 +71,21 @@
     "zod": "^4.4.3"
   },
   "scripts": {
-    "prepare": "husky"
+    "prepare": "husky",
+    "setup": "./tools/bootstrap.sh",
+    "dev": "nx run-many -t serve -p api web worker --parallel=3",
+    "dev:api": "nx serve api",
+    "dev:web": "nx serve web",
+    "dev:worker": "nx serve worker",
+    "infra:up": "docker compose up -d --wait",
+    "infra:down": "docker compose down",
+    "infra:reset": "docker compose down -v && docker compose up -d --wait",
+    "lint": "nx run-many -t lint",
+    "test": "nx run-many -t test",
+    "build": "nx run-many -t build",
+    "verify": "nx run-many -t lint test build",
+    "graph": "nx graph",
+    "format": "nx format:write"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs,json,md,yml,yaml}": "npx nx format:write --files"
