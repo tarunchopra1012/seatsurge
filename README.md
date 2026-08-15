@@ -1,0 +1,134 @@
+# SeatSurge
+
+[![CI](https://github.com/tarunchopra1012/seatsurge/actions/workflows/ci.yml/badge.svg)](https://github.com/tarunchopra1012/seatsurge/actions/workflows/ci.yml)
+
+A flash-sale event ticketing platform, built around one hard problem:
+**thousands of buyers competing for a few hundred seats in the same second.**
+
+That constraint is the point. It forces honest answers to questions a CRUD
+demo never has to ask — how do you claim a seat atomically, release it when
+the buyer walks away, charge exactly once when the payment provider retries
+its webhook, and degrade gracefully when a broker or database is briefly
+unreachable?
+
+**Stack:** Nx monorepo · NestJS · React · MongoDB · Redis · Kafka (Redpanda
+locally) · Stripe (test mode) · BullMQ
+
+---
+
+## Status
+
+**Stage 1 of 11 is complete.** This is a foundation, not a finished product.
+What exists today is verified and reproducible from a clean clone:
+
+| Built                                                          | Not built yet                        |
+| -------------------------------------------------------------- | ------------------------------------ |
+| Nx monorepo — 3 apps, 3 libs, enforced dependency boundaries   | Domain model & persistence (stage 2) |
+| Local infra: MongoDB replica set, Redis, Redpanda, one command | Auth (stage 3)                       |
+| Boot-time environment validation (zod), failing loudly         | **Seat holds & concurrency (4)**     |
+| CI: `nx affected -t lint test build`, green on a fresh clone   | Payments, outbox, jobs (5–7)         |
+
+The concurrency work this project exists to demonstrate — atomic seat holds,
+the transactional outbox, load-tested proof of no oversell — is **stages 4–6
+and is not written yet.** This section will keep saying so until that changes.
+
+## Run it
+
+Requires **Node 24.18.0** (see [`.nvmrc`](.nvmrc)) and Docker.
+
+```bash
+nvm use                   # or install the version in .nvmrc
+./tools/bootstrap.sh      # checks Node/Docker, installs, starts infra
+```
+
+The script blocks until MongoDB, Redis and Redpanda all report healthy. If
+you'd rather do it by hand:
+
+```bash
+npm ci
+cp .env.example .env
+docker compose up -d      # MongoDB (replica set), Redis, Redpanda
+docker compose ps         # wait for all three to report "healthy"
+```
+
+Then run any app:
+
+```bash
+npx nx serve api          # http://localhost:3000/api
+npx nx serve web          # http://localhost:4200
+npx nx serve worker       # no HTTP — logs and stays alive
+```
+
+Verify the whole workspace the way CI does:
+
+```bash
+npx nx run-many -t lint test build
+```
+
+## Architecture
+
+```
+apps/
+  api/        NestJS — HTTP API: catalog, auth, holds, checkout
+  worker/     NestJS — Kafka consumers + BullMQ processors
+  web/        React — browsing, live seat map, checkout
+libs/
+  domain/     framework-free business rules — no Nest, no React
+  contracts/  event schemas + DTOs shared across apps
+  nestjs/     shared Nest infrastructure (config, logging, health)
+```
+
+Three decisions here are deliberate and worth stating up front:
+
+**The worker is a separate deployable on day one.** It scales on queue depth,
+not request rate, and must restart without dropping HTTP traffic. Splitting it
+now costs nothing; splitting it later is a refactor.
+
+**`domain` and `contracts` are framework-free.** Business rules test without
+booting a framework, and the dependency arrow only points inward — apps depend
+on libs, libs never depend on apps. This is enforced by ESLint via
+`@nx/enforce-module-boundaries`, so an illegal import fails `nx lint` rather
+than surviving code review.
+
+**MongoDB runs as a single-node replica set locally.** Multi-document
+transactions require a replica set, and the stage-6 outbox pattern requires
+those transactions. A standalone node would work fine right up until the point
+it didn't.
+
+## Design decisions
+
+Architecture decision records live in [`docs/adr/`](docs/adr/) — context,
+options actually considered, the decision, and what it costs. Rejected
+alternatives are recorded with the real reason.
+
+- [ADR-0001 — Monorepo and Nx](docs/adr/0001-monorepo-and-nx.md)
+- [ADR-0002 — Redpanda for local Kafka](docs/adr/0002-local-kafka-redpanda.md)
+
+## Roadmap
+
+| Stage | Focus                                         | State    |
+| ----- | --------------------------------------------- | -------- |
+| 1     | Workspace & infrastructure bootstrap          | Complete |
+| 2     | Domain model & data layer (MongoDB)           | Next     |
+| 3     | Identity & access                             | Planned  |
+| **4** | **Seat reservation & concurrency control** ⭐ | Planned  |
+| 5     | Checkout & payments (Stripe, test mode)       | Planned  |
+| 6     | Event-driven core (Kafka + outbox)            | Planned  |
+| 7     | Background jobs (BullMQ)                      | Planned  |
+| 8     | Frontend experience (React)                   | Planned  |
+| 9     | Observability & operations                    | Planned  |
+| 10    | Scale, resilience & the waiting room          | Planned  |
+| 11    | Packaging & delivery                          | Planned  |
+
+Every stage ships something demoable and leaves the repo presentable. Stage 4
+is the one the rest of the project is arranged around.
+
+## How this is built
+
+Written by hand, with AI as a pair rather than an autopilot — the distinction,
+and where the line sits, is documented in
+[`docs/ai-workflow.md`](docs/ai-workflow.md).
+
+## License
+
+MIT
