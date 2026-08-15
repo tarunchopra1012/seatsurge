@@ -34,15 +34,24 @@ and is not written yet.** This section will keep saying so until that changes.
 
 ## Run it
 
-Requires **Node 24.18.0** (see [`.nvmrc`](.nvmrc)) and Docker.
+Requires **Node 24.18.0** (see [`.nvmrc`](.nvmrc)) and Docker. From a fresh
+clone:
 
 ```bash
 nvm use                   # or install the version in .nvmrc
-./tools/bootstrap.sh      # checks Node/Docker, installs, starts infra
+npm run setup             # checks Node/Docker, installs, starts infra
+npm run dev               # api + web + worker
 ```
 
-The script blocks until MongoDB, Redis and Redpanda all report healthy. If
-you'd rather do it by hand:
+`npm run setup` runs [`tools/bootstrap.sh`](tools/bootstrap.sh), which works
+before `npm install` because it shells out to the script rather than a
+`node_modules` binary — it is the one script you can run on a clean clone.
+Everything below needs it (or `npm ci`) to have run first. The script blocks
+until MongoDB, Redis and Redpanda all report healthy, so a green run means the
+replica set is initiated and the broker is accepting clients. It is safe to
+re-run after pulling changes to the lockfile or compose file.
+
+If you'd rather do it by hand:
 
 ```bash
 npm ci
@@ -51,19 +60,36 @@ docker compose up -d      # MongoDB (replica set), Redis, Redpanda
 docker compose ps         # wait for all three to report "healthy"
 ```
 
-Then run any app:
+Run the apps individually when you want their logs separated:
 
 ```bash
-npx nx serve api          # http://localhost:3000/api
-npx nx serve web          # http://localhost:4200
-npx nx serve worker       # no HTTP — logs and stays alive
+npm run dev:api           # http://localhost:3000/api
+npm run dev:web           # http://localhost:4200
+npm run dev:worker        # no HTTP — logs and stays alive
 ```
 
-Verify the whole workspace the way CI does:
+Manage local infrastructure on its own:
 
 ```bash
-npx nx run-many -t lint test build
+npm run infra:up          # start MongoDB, Redis, Redpanda; wait for healthy
+npm run infra:down        # stop them, keeping data
+npm run infra:reset       # DESTRUCTIVE — drops volumes, then restarts clean
 ```
+
+Verify the whole workspace:
+
+```bash
+npm run verify            # lint + test + build across every project
+```
+
+CI runs `nx affected -t lint test build` — the same targets, narrowed to
+projects touched by the branch. `affected` needs the base/head SHAs that
+[`nrwl/nx-set-shas`](.github/workflows/ci.yml) supplies, so locally `verify`
+covers everything instead.
+
+Every script above is a thin wrapper over Nx (`npm run graph` opens the project
+graph, `npm run format` formats the workspace); `npx nx <target> <project>`
+works directly if you prefer.
 
 ## Architecture
 
