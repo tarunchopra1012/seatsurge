@@ -76,6 +76,36 @@ npm run infra:down        # stop them, keeping data
 npm run infra:reset       # DESTRUCTIVE — drops volumes, then restarts clean
 ```
 
+Run the backends as containers instead of on the host:
+
+```bash
+npm run app:up            # build images, start api + worker, wait for healthy
+npm run app:logs          # follow both
+npm run app:down          # stop them, leave the databases running
+```
+
+Both images come from the single [`Dockerfile`](Dockerfile) at the root, which
+takes an `APP` build argument of `api` or `worker` — they build identically, so
+one file covers both. It is a two-stage build: Nx compiles inside the builder,
+and the runtime stage receives only `dist/apps/<app>` and its production
+dependencies, running as the unprivileged `node` user. No source or toolchain
+reaches the final image.
+
+The two services sit behind a Compose profile, so `docker compose up` and the
+`infra:*` scripts above still mean "just the backing services". Inside the
+network the hostnames are the service names and Redpanda's internal listener is
+`9092`, not the `19092` it advertises to the host — so the containers get their
+own environment rather than reading `.env`, which holds host values.
+
+`MONGO_URL` must keep `directConnection=true`. The replica set is initiated with
+its member host as `localhost:27017`, so any client that performs topology
+discovery from another container resolves that to its own loopback and fails to
+connect.
+
+`web` is deliberately not containerised. It is a static bundle rather than a
+Node process, so it belongs in its own image when stage 8 needs one; until then
+run it on the host with `npm run dev:web`.
+
 Verify the whole workspace:
 
 ```bash
@@ -90,6 +120,10 @@ covers everything instead.
 Every script above is a thin wrapper over Nx (`npm run graph` opens the project
 graph, `npm run format` formats the workspace); `npx nx <target> <project>`
 works directly if you prefer.
+
+**New to this repo?** [Developer onboarding](docs/onboarding.md) covers local
+setup, how lint/commit/CI encode the conventions, and the Nx commands you will
+actually use.
 
 ## Architecture
 

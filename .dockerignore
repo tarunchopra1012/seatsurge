@@ -1,0 +1,27 @@
+# Keep the build context small and the builder stage honest: everything the
+# image needs is either in the lockfile or built from source inside the image.
+node_modules
+**/node_modules
+dist
+tmp
+.nx
+coverage
+
+.git
+.github
+.husky
+.vscode
+.DS_Store
+
+# Never bake local secrets into an image. .env.example is kept as documentation.
+.env
+.env.*
+!.env.example
+
+docs
+README.md
+CLAUDE.md
+**/*.md
+docker-compose*.yml
+Dockerfile
+.dockerignore

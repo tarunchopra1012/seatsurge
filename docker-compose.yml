@@ -4,9 +4,9 @@ services:
   mongodb:
     image: mongo:8
     container_name: seatsurge-mongo
-    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    command: ['mongod', '--replSet', 'rs0', '--bind_ip_all']
     ports:
-      - "27017:27017"
+      - '27017:27017'
     volumes:
       - mongo-data:/data/db
     healthcheck:
@@ -22,9 +22,9 @@ services:
     image: redis:7
     container_name: seatsurge-redis
     ports:
-      - "6379:6379"
+      - '6379:6379'
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
       timeout: 3s
       retries: 12
@@ -40,15 +40,78 @@ services:
       - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
       - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
     ports:
-      - "19092:19092"
+      - '19092:19092'
     volumes:
       - redpanda-data:/var/lib/redpanda/data
     healthcheck:
-      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      test: ['CMD-SHELL', "rpk cluster health | grep -q 'Healthy:.*true'"]
       interval: 5s
       timeout: 5s
       retries: 24
       start_period: 10s
+
+  # ── Application containers ──────────────────────────────────────────
+  # Behind the "apps" profile so `docker compose up` and the infra:* scripts
+  # keep meaning "just the backing services". Start these explicitly with
+  # `npm run app:up` or `docker compose --profile apps up`.
+  #
+  # Environment is set here rather than via env_file: .env, because .env holds
+  # the values a process on the host needs. Inside the network the hostnames are
+  # the service names, and Redpanda's internal listener is 9092, not the 19092
+  # it advertises to the host.
+  #
+  # MONGO_URL must keep directConnection=true. The replica set is initiated with
+  # its member host as localhost:27017, so a client that does topology discovery
+  # from another container resolves that to its own loopback and fails.
+  api:
+    profiles: ['apps']
+    build:
+      context: .
+      args:
+        APP: api
+    image: seatsurge/api:local
+    container_name: seatsurge-api
+    environment:
+      PORT: 3000
+      MONGO_URL: mongodb://mongodb:27017/seatsurge?replicaSet=rs0&directConnection=true
+      REDIS_URL: redis://redis:6379
+      KAFKA_BROKERS: redpanda:9092
+    ports:
+      - '3000:3000'
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '--spider', '-q', 'http://localhost:3000/api']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  worker:
+    profiles: ['apps']
+    build:
+      context: .
+      args:
+        APP: worker
+    image: seatsurge/worker:local
+    container_name: seatsurge-worker
+    environment:
+      MONGO_URL: mongodb://mongodb:27017/seatsurge?replicaSet=rs0&directConnection=true
+      REDIS_URL: redis://redis:6379
+      KAFKA_BROKERS: redpanda:9092
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    # No HTTP server, so nothing to probe. Compose treats "running" as ready.
 
 volumes:
   mongo-data:
