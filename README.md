@@ -81,8 +81,16 @@ Run the backends as containers instead of on the host:
 ```bash
 npm run app:up            # build images, start api + worker, wait for healthy
 npm run app:logs          # follow both
-npm run app:down          # stop them, leave the databases running
+npm run app:down          # remove the app containers, leave the databases alone
+npm run app:clean         # the same, and delete the two built images
 ```
+
+`app:down` names its two services deliberately. A bare `docker compose down`
+would take the databases with it, and `-v` is worse: it removes every named
+volume in the compose file, so it would drop `mongo-data` and `redpanda-data`
+whether or not you scoped it to a service. The app containers mount no volumes
+of their own, so there is nothing app-owned for it to clean up anyway. When you
+do want the data gone, that is what `infra:reset` is for.
 
 Both images come from the single [`Dockerfile`](Dockerfile) at the root, which
 takes an `APP` build argument of `api` or `worker` — they build identically, so
