@@ -63,11 +63,12 @@ cat <<'EOF'
 
 Ready. Next:
 
-  npx nx serve api                  # http://localhost:3000/api
-  npx nx serve web                  # http://localhost:4200
-  npx nx serve worker               # no HTTP; logs and stays alive
+  npm run dev           # api + web + worker together
+  npm run dev:api       # http://localhost:3000/api
+  npm run dev:web       # http://localhost:4200
+  npm run dev:worker    # no HTTP; logs and stays alive
 
-  npx nx run-many -t lint test build # what CI runs
-  npx nx graph                       # project dependency graph
+  npm run verify        # lint + test + build, the way CI does
+  npm run graph         # project dependency graph
 
 EOF
